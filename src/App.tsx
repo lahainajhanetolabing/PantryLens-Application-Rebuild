@@ -1162,6 +1162,21 @@ function DetectedItem({ name, confidence, icon }: { name: string; confidence: nu
 }
 
 function AddItem({ role, gated, notify, navigate, onAdd }: { role: Role; gated: (fn: () => void) => void; notify: (text: string) => void; navigate: (v: View) => void; onAdd: (input: { name: string; category: string; quantity: number; unit: string; storage: string; purchase_date: string | null; expiry: string | null; minimum: number }) => Promise<void> }) {
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState("");
+
+  useEffect(() => {
+    if (!photo) {
+      setPhotoPreview("");
+      return;
+    }
+
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
+
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
   const [storageOverride, setStorageOverride] = useState<string | null>(null);
@@ -1271,7 +1286,37 @@ expiry: String(form.get("expiry") || "") || null });
       </div>
     )}
 
-    <Input label="Minimum-stock threshold" name="minimum" type="number" min="0" defaultValue={defaults.lowStockDefault} /><label className="field"><span>Notes</span><textarea placeholder="Brand, packaging, or household notes" rows={4} /></label></Card><aside><Card className="image-upload-small"><ImagePlus /><h3>Add an item photo</h3><p>Optional. Images will use Supabase Storage after backend integration.</p><Button variant="secondary" onClick={() => notify("Image picker opened in demo mode")}>Choose image</Button></Card><div className="sticky-actions"><Button variant="secondary" onClick={() => navigate("inventory")}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Add to pantry"}</Button></div></aside></form>
+    <Input label="Minimum-stock threshold" name="minimum" type="number" min="0" defaultValue={defaults.lowStockDefault} /><label className="field"><span>Notes</span><textarea placeholder="Brand, packaging, or household notes" rows={4} /></label></Card><aside><Card className="image-upload-small"><ImagePlus /><h3>Add an item photo</h3><p>Optional preview for this form.</p>
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept="image/*"
+        hidden
+        onChange={(event) => {
+          const file = event.currentTarget.files?.[0];
+          event.currentTarget.value = "";
+          if (!file) return;
+          if (!file.type.startsWith("image/")) {
+            notify("Choose an image file.");
+            return;
+          }
+          setPhoto(file);
+        }}
+      />
+      {photoPreview && (
+        <img
+          src={photoPreview}
+          alt="Selected item photo"
+          style={{ maxWidth: "100%", maxHeight: 180, objectFit: "contain" }}
+          onError={() => {
+            notify("Could not preview this photo. Try another image.");
+            setPhoto(null);
+          }}
+        />
+      )}
+      <Button type="button" variant="secondary" onClick={() => photoInputRef.current?.click()}>
+        {photo ? "Change image" : "Choose image"}
+      </Button></Card><div className="sticky-actions"><Button variant="secondary" onClick={() => navigate("inventory")}>Cancel</Button><Button type="submit" disabled={saving}>{saving ? "Saving…" : "Add to pantry"}</Button></div></aside></form>
   </>;
 }
 
